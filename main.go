@@ -94,12 +94,24 @@ func runWrapper(args []string) {
 }
 
 // rewriteArg walks a single argument looking for `.bit` identifiers,
-// resolves each, and returns the substituted string. The cache avoids
-// redundant ElectrumX round-trips when the same identifier appears
-// multiple times in one invocation.
+// resolves each, and returns the substituted string. A leading NIP-21
+// `nostr:` URI scheme is stripped because neither upstream `nak fetch`
+// nor `nip19.Decode` accept that form directly — only the bare
+// bech32 code works in all subcommands. The cache avoids redundant
+// ElectrumX round-trips when the same identifier appears multiple
+// times in one invocation.
 func rewriteArg(ctx context.Context, arg string, cache map[string]string) (string, error) {
 	if !strings.Contains(strings.ToLower(arg), ".bit") {
 		return arg, nil
+	}
+	// Strip a leading `nostr:` prefix on the whole arg if present so
+	// that the substituted npub is not wrapped in a URI scheme that
+	// upstream nak's fetch path rejects.
+	prefix := ""
+	if len(arg) >= 6 && strings.EqualFold(arg[:6], "nostr:") {
+		prefix = arg[:6] // preserve exact case for round-trip purity
+		arg = arg[6:]
+		_ = prefix       // intentionally dropped: see comment above
 	}
 	var firstErr error
 	out := dotBitRegex.ReplaceAllStringFunc(arg, func(match string) string {
