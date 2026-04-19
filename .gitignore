@@ -1,0 +1,5 @@
+/nak-nmc
+/dist/
+*.test
+*.prof
+.DS_Store
