@@ -84,6 +84,36 @@ pin their PEM blobs verbatim from the Amethyst reference and
 accept either a system-trust match, a pinned-pool match, or a
 raw SHA-256 fingerprint match.
 
+## Transport selection (`NAK_NMC_TRANSPORT`)
+
+Since `v0.2.0`, `nak-nmc` speaks **WebSocket-over-TLS (WSS)** in
+addition to the traditional TCP+TLS Electrum transport. Control it
+with the `NAK_NMC_TRANSPORT` environment variable:
+
+| Value  | Behaviour                                                                  |
+| ------ | -------------------------------------------------------------------------- |
+| unset  | TCP+TLS only (default; unchanged from v0.1.x).                             |
+| `tcp`  | Same as unset — TCP+TLS only.                                              |
+| `wss`  | WSS only. Uses the ports 500**04** / 570**04** endpoints.                  |
+| `auto` | Try TCP+TLS first, silently fall back to WSS on transport failure.         |
+
+Definitive answers (name-not-found, name-expired) are never retried
+over the alternate transport — the blockchain already answered.
+
+```sh
+# Classic TCP+TLS
+$ nak-nmc resolve testls.bit
+
+# Force WSS (useful behind corporate proxies that block ElectrumX ports)
+$ NAK_NMC_TRANSPORT=wss nak-nmc resolve testls.bit
+
+# Resilience mode: TCP first, WSS as backup
+$ NAK_NMC_TRANSPORT=auto nak-nmc resolve testls.bit
+```
+
+Same public operators, same pinned certificates, same JSON-RPC —
+only the framing differs.
+
 ## Upstream status
 
 There's also [an upstream PR to `fiatjaf/nak`](https://github.com/fiatjaf/nak/pulls)

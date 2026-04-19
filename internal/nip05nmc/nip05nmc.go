@@ -108,13 +108,20 @@ func parseIdentifier(raw string) *parsedIdentifier {
 // The context deadline is respected: we ask ElectrumX to honour the
 // same timeout the caller set on the HTTP-based NIP-05 path.
 func QueryIdentifier(ctx context.Context, identifier string) (*nostr.ProfilePointer, error) {
+	return QueryIdentifierWithServers(ctx, identifier, DefaultElectrumXServers)
+}
+
+// QueryIdentifierWithServers is the server-aware form of
+// QueryIdentifier. Callers that want to target the WSS endpoints can
+// pass DefaultElectrumXServersWSS; everything else works identically.
+func QueryIdentifierWithServers(ctx context.Context, identifier string, servers []ElectrumxServer) (*nostr.ProfilePointer, error) {
 	parsed := parseIdentifier(identifier)
 	if parsed == nil {
 		return nil, fmt.Errorf("nip05nmc: not a Namecoin identifier: %q", identifier)
 	}
 
 	client := NewElectrumClient()
-	result, err := client.NameShowWithFallback(ctx, parsed.namecoinName, DefaultElectrumXServers)
+	result, err := client.NameShowWithFallback(ctx, parsed.namecoinName, servers)
 	if err != nil {
 		return nil, err
 	}

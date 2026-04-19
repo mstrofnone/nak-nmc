@@ -2,14 +2,16 @@ module github.com/mstrofnone/nak-nmc
 
 go 1.25
 
-require fiatjaf.com/nostr v0.0.0-20260416191442-f50b7b0f8dcb
+require (
+	fiatjaf.com/nostr v0.0.0-20260416191442-f50b7b0f8dcb
+	github.com/coder/websocket v1.8.13
+)
 
 require (
 	github.com/ImVexed/fasturl v0.0.0-20230304231329-4e41488060f3 // indirect
 	github.com/btcsuite/btcd/btcec/v2 v2.3.4 // indirect
 	github.com/btcsuite/btcd/btcutil v1.1.5 // indirect
 	github.com/btcsuite/btcd/chaincfg/chainhash v1.1.0 // indirect
-	github.com/coder/websocket v1.8.13 // indirect
 	github.com/decred/dcrd/crypto/blake256 v1.1.0 // indirect
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.0 // indirect
 	github.com/josharian/intern v1.0.0 // indirect
