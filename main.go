@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip19"
 	"github.com/mstrofnone/nak-nmc/internal/nip05nmc"
 )
@@ -55,12 +56,45 @@ func runResolve(args []string) {
 	defer cancel()
 
 	for _, id := range args {
-		pp, err := nip05nmc.QueryIdentifier(ctx, id)
+		pp, err := resolveWithTransport(ctx, id)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "nak-nmc: resolve %q: %v\n", id, err)
 			os.Exit(1)
 		}
 		fmt.Println(hex.EncodeToString(pp.PublicKey[:]))
+	}
+}
+
+// resolveWithTransport picks the ElectrumX server list based on the
+// NAK_NMC_TRANSPORT environment variable:
+//
+//	tcp  — TCP+TLS only (the stable, production-proven path).
+//	wss  — WebSocket-over-TLS only. Useful on networks that block
+//	       the classic ElectrumX ports but allow outbound HTTPS/WSS.
+//	auto — TCP+TLS first, fall back to WSS on transport failure.
+//	       Definitive answers (name-not-found, name-expired) are NOT
+//	       retried over WSS — the blockchain already spoke.
+//
+// The default when the env var is unset is "tcp": we don't want to
+// silently change the resolution path for existing users.
+func resolveWithTransport(ctx context.Context, id string) (*nostr.ProfilePointer, error) {
+	switch strings.ToLower(os.Getenv("NAK_NMC_TRANSPORT")) {
+	case "wss":
+		return nip05nmc.QueryIdentifierWithServers(ctx, id, nip05nmc.DefaultElectrumXServersWSS)
+	case "auto":
+		pp, err := nip05nmc.QueryIdentifierWithServers(ctx, id, nip05nmc.DefaultElectrumXServers)
+		if err == nil {
+			return pp, nil
+		}
+		if errors.Is(err, nip05nmc.ErrNameNotFound) || errors.Is(err, nip05nmc.ErrNameExpired) {
+			return nil, err
+		}
+		// Transport error on TCP+TLS — try WSS silently.
+		return nip05nmc.QueryIdentifierWithServers(ctx, id, nip05nmc.DefaultElectrumXServersWSS)
+	case "", "tcp":
+		fallthrough
+	default:
+		return nip05nmc.QueryIdentifierWithServers(ctx, id, nip05nmc.DefaultElectrumXServers)
 	}
 }
 
@@ -121,7 +155,7 @@ func rewriteArg(ctx context.Context, arg string, cache map[string]string) (strin
 		if cached, ok := cache[match]; ok {
 			return cached
 		}
-		pp, err := nip05nmc.QueryIdentifier(ctx, match)
+		pp, err := resolveWithTransport(ctx, match)
 		if err != nil {
 			if errors.Is(err, nip05nmc.ErrNameNotFound) {
 				firstErr = fmt.Errorf("namecoin name not found for %q", match)
